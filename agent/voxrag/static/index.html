@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VoxRAG</title>
+  <style>
+    :root { --bg: #f7f7f5; --panel: #ffffff; --text: #1d1d1b; --muted: #6b6b66; --line: #e2e2dc; --accent: #1f5f8b; --user: #eef3f7; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #161615; --panel: #1f1f1d; --text: #ecece8; --muted: #9a9a93; --line: #34342f; --accent: #6aa9d6; --user: #23292e; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+    header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    h1 { font-size: 24px; margin: 0; }
+    .sub { color: var(--muted); margin: 4px 0 20px; }
+    .bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    button { font: inherit; padding: 10px 18px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+    button.secondary { background: transparent; color: var(--accent); }
+    button:disabled { opacity: .5; cursor: default; }
+    .state { color: var(--muted); }
+    .state b { color: var(--text); font-weight: 600; }
+    #log { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; min-height: 280px; max-height: 60vh; overflow-y: auto; }
+    .msg { padding: 8px 12px; border-radius: 8px; margin: 6px 0; white-space: pre-wrap; }
+    .msg.user { background: var(--user); }
+    .who { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .empty { color: var(--muted); }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>VoxRAG</h1>
+    <span class="state">Agent: <b id="agentState">offline</b></span>
+  </header>
+  <p class="sub">Ask a question about the documents out loud. Allow the microphone when the browser asks.</p>
+  <div class="bar">
+    <button id="connect">Start talking</button>
+    <button id="mute" class="secondary" disabled>Mute</button>
+    <span id="status" class="state"></span>
+  </div>
+  <div id="log"><p class="empty">The conversation appears here.</p></div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.26.2/dist/livekit-client.umd.js"></script>
+<script>
+  const { Room, RoomEvent, Track } = LivekitClient;
+  const el = (id) => document.getElementById(id);
+  let room = null;
+  let muted = false;
+  const segments = new Map();
+
+  function setStatus(text) { el("status").textContent = text; }
+
+  function upsertMessage(id, who, text) {
+    const log = el("log");
+    const empty = log.querySelector(".empty");
+    if (empty) empty.remove();
+    let node = segments.get(id);
+    if (!node) {
+      node = document.createElement("div");
+      node.className = "msg" + (who === "You" ? " user" : "");
+      node.innerHTML = '<div class="who"></div><div class="text"></div>';
+      node.querySelector(".who").textContent = who;
+      log.appendChild(node);
+      segments.set(id, node);
+    }
+    node.querySelector(".text").textContent = text;
+    log.scrollTop = log.scrollHeight;
+  }
+
+  async function connect() {
+    el("connect").disabled = true;
+    setStatus("Connecting...");
+    try {
+      const res = await fetch("/api/token");
+      if (!res.ok) throw new Error("token request failed: " + res.status);
+      const { token, url } = await res.json();
+
+      room = new Room({ adaptiveStream: true, dynacast: true });
+
+      room.on(RoomEvent.TrackSubscribed, (track) => {
+        if (track.kind === Track.Kind.Audio) document.body.appendChild(track.attach());
+      });
+      room.on(RoomEvent.ParticipantAttributesChanged, (changed, participant) => {
+        if (participant.isAgent && changed["lk.agent.state"]) el("agentState").textContent = changed["lk.agent.state"];
+      });
+      room.on(RoomEvent.Disconnected, () => {
+        el("agentState").textContent = "offline";
+        el("connect").textContent = "Start talking";
+        el("connect").disabled = false;
+        el("mute").disabled = true;
+        setStatus("");
+      });
+
+      // LiveKit Agents publishes transcripts of both sides as text streams on this topic.
+      room.registerTextStreamHandler("lk.transcription", async (reader, participantInfo) => {
+        const who = participantInfo.identity === room.localParticipant.identity ? "You" : "VoxRAG";
+        const id = reader.info.attributes?.["lk.segment_id"] || reader.info.id;
+        let text = "";
+        for await (const chunk of reader) {
+          text += chunk;
+          upsertMessage(id, who, text);
+        }
+      });
+
+      await room.connect(url, token);
+      await room.localParticipant.setMicrophoneEnabled(true);
+      await room.startAudio();
+      el("connect").textContent = "Stop";
+      el("connect").disabled = false;
+      el("mute").disabled = false;
+      setStatus("Connected. Waiting for the agent to join...");
+      room.on(RoomEvent.ParticipantConnected, (p) => { if (p.isAgent) setStatus("Connected"); });
+    } catch (err) {
+      setStatus(String(err.message || err));
+      el("connect").disabled = false;
+      room = null;
+    }
+  }
+
+  el("connect").addEventListener("click", async () => {
+    if (room && room.state !== "disconnected") { await room.disconnect(); room = null; return; }
+    connect();
+  });
+
+  el("mute").addEventListener("click", async () => {
+    if (!room) return;
+    muted = !muted;
+    await room.localParticipant.setMicrophoneEnabled(!muted);
+    el("mute").textContent = muted ? "Unmute" : "Mute";
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{"question": "How much attendance do I need to write the final exam?", "source": "academic_rules.md", "expect": "75 percent"}
+{"question": "My attendance is 70 percent, what can I do?", "source": "academic_rules.md", "expect": "condonation"}
+{"question": "What is the minimum mark to pass a subject?", "source": "academic_rules.md", "expect": "40 marks"}
+{"question": "How many days do I have to ask for my paper to be rechecked?", "source": "academic_rules.md", "expect": "within 7 days"}
+{"question": "Is the recheck fee returned?", "source": "academic_rules.md", "expect": "refunded"}
+{"question": "When are the exams for students who failed held?", "source": "academic_rules.md", "expect": "July"}
+{"question": "What happens if I am caught cheating twice?", "source": "academic_rules.md", "expect": "suspension"}
+{"question": "What grade point does an A+ carry?", "source": "academic_rules.md", "expect": "A+ is 9"}
+{"question": "What time do I have to be back in the hostel on a Tuesday?", "source": "hostel_and_library.md", "expect": "10 pm"}
+{"question": "Can my parents come to my room?", "source": "hostel_and_library.md", "expect": "not allowed in rooms"}
+{"question": "When is dinner served?", "source": "hostel_and_library.md", "expect": "7:30"}
+{"question": "I will be home for a week, do I still pay for food?", "source": "hostel_and_library.md", "expect": "mess rebate"}
+{"question": "How many books can a BTech student take home?", "source": "hostel_and_library.md", "expect": "up to 4 books"}
+{"question": "What is the penalty for returning a book late?", "source": "hostel_and_library.md", "expect": "5 rupees"}
+{"question": "Is the library open late before exams?", "source": "hostel_and_library.md", "expect": "midnight"}
+{"question": "How much is the deposit for the hostel?", "source": "hostel_and_library.md", "expect": "10,000 rupees"}
+{"question": "What is the yearly tuition for engineering?", "source": "fees_and_scholarships.md", "expect": "1,20,000"}
+{"question": "Can I pay my fees in cash?", "source": "fees_and_scholarships.md", "expect": "Cash is not accepted"}
+{"question": "What is the fine for paying fees late?", "source": "fees_and_scholarships.md", "expect": "100 rupees per day"}
+{"question": "Who gets the scholarship for good marks?", "source": "fees_and_scholarships.md", "expect": "top 5 percent"}
+{"question": "What papers do I need for the low income scholarship?", "source": "fees_and_scholarships.md", "expect": "income certificate"}
+{"question": "Do I get my money back if I leave before classes start?", "source": "fees_and_scholarships.md", "expect": "processing fee"}
+{"question": "I need a letter for my bank loan, how long does it take?", "source": "fees_and_scholarships.md", "expect": "three working days"}
+{"question": "When does the need based scholarship application close?", "source": "fees_and_scholarships.md", "expect": "30 September"}

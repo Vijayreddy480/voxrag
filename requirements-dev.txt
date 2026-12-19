@@ -1,0 +1,8 @@
+# Everything the tests need. No torch, no GPU: the ASR tests use a stand-in engine.
+-r agent/requirements.txt
+python-multipart>=0.0.9
+soundfile>=0.12
+scipy>=1.11
+pyjwt>=2.8
+pytest>=8.0
+ruff>=0.6

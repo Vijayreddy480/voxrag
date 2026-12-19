@@ -1,0 +1,39 @@
+# GPU override. Needs an NVIDIA GPU and the NVIDIA Container Toolkit
+# (Docker Desktop on Windows with WSL2 has it built in).
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+
+services:
+  asr:
+    build:
+      context: ./asr
+      args:
+        TORCH_INDEX: https://download.pytorch.org/whl/cu124
+    environment:
+      ASR_DEVICE: cuda:0
+      ASR_DTYPE: bfloat16
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  tts:
+    image: ghcr.io/remsky/kokoro-fastapi-gpu:latest
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

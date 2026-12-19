@@ -1,0 +1,108 @@
+# VoxRAG: six services. CPU by default; add docker-compose.gpu.yml for an NVIDIA GPU:
+#   docker compose up --build                                          (CPU)
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build   (GPU)
+# Then open http://localhost:8090
+
+services:
+  livekit:
+    image: livekit/livekit-server:latest
+    command: --config /etc/livekit.yaml --bind 0.0.0.0 --node-ip 127.0.0.1
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "7880:7880"       # signalling (WebSocket)
+      - "7881:7881"       # WebRTC over TCP
+      - "7882:7882/udp"   # WebRTC over UDP
+    restart: unless-stopped
+
+  asr:
+    build:
+      context: ./asr
+      args:
+        TORCH_INDEX: https://download.pytorch.org/whl/cpu   # the GPU file switches this to CUDA
+    environment:
+      ASR_ENGINE: qwen
+      ASR_MODEL: ${ASR_MODEL:-Qwen/Qwen3-ASR-0.6B}
+      ASR_DEVICE: cpu
+      ASR_DTYPE: float32
+    volumes:
+      - models:/models
+    ports:
+      - "8000:8000"       # exposed so you can test speech-to-text on its own
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama:/root/.ollama
+    restart: unless-stopped
+
+  # One-shot job: downloads the language model into the ollama volume, then exits.
+  ollama-pull:
+    image: ollama/ollama:latest
+    depends_on:
+      - ollama
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c", "until ollama list >/dev/null 2>&1; do sleep 1; done; ollama pull ${LLM_MODEL:-qwen3:8b}"]
+    restart: "no"
+
+  tts:
+    image: ghcr.io/remsky/kokoro-fastapi-cpu:latest
+    restart: unless-stopped
+
+  agent:
+    build: ./agent
+    command: ["python", "-m", "voxrag.agent", "start"]
+    # The agent shares the LiveKit container's network. Inside it, 127.0.0.1 is
+    # the LiveKit server, so the address LiveKit advertises for media
+    # (--node-ip 127.0.0.1) works both for the browser on your machine (through
+    # the published ports) and for the agent. See docs/ARCHITECTURE.md.
+    network_mode: "service:livekit"
+    environment:
+      LIVEKIT_URL: ws://127.0.0.1:7880
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-voxrag-local-dev-secret-change-me-0123456789}
+      ASR_URL: http://asr:8000
+      ASR_LANGUAGE: ${ASR_LANGUAGE:-}
+      LLM_BASE_URL: http://ollama:11434/v1
+      LLM_MODEL: ${LLM_MODEL:-qwen3:8b}
+      TTS_BASE_URL: http://tts:8880/v1
+      TTS_MODEL: kokoro
+      TTS_VOICE: ${TTS_VOICE:-af_heart}
+      DOCS_DIR: /app/data/docs
+      INDEX_DIR: /app/data/index
+      EMBED_MODEL: ${EMBED_MODEL:-BAAI/bge-small-en-v1.5}
+      RERANK_MODEL: ${RERANK_MODEL:-Xenova/ms-marco-MiniLM-L-6-v2}
+      TOP_K: ${TOP_K:-4}
+      GUARD_BASE_URL: ${GUARD_BASE_URL:-}
+      GUARD_MODEL: ${GUARD_MODEL:-Qwen/Qwen3Guard-Gen-0.6B}
+    volumes:
+      - ./data/docs:/app/data/docs:ro
+      - index:/app/data/index
+    depends_on:
+      livekit:
+        condition: service_started
+      asr:
+        condition: service_healthy
+      ollama-pull:
+        condition: service_completed_successfully
+      tts:
+        condition: service_started
+    restart: unless-stopped
+
+  web:
+    build: ./agent
+    command: ["uvicorn", "voxrag.web:app", "--host", "0.0.0.0", "--port", "8090"]
+    environment:
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-voxrag-local-dev-secret-change-me-0123456789}
+      LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:-ws://localhost:7880}
+    ports:
+      - "8090:8090"
+    restart: unless-stopped
+
+volumes:
+  models:
+  ollama:
+  index:

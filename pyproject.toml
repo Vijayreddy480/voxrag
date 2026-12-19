@@ -1,0 +1,22 @@
+[project]
+name = "voxrag"
+version = "0.1.0"
+description = "Voice assistant that answers questions from your own documents: streaming speech-to-text, a tool-calling agent and hybrid retrieval."
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Vijay Kumar Gurrala" }]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]  # FastAPI uses calls in argument defaults (File(...), Form(...))
+
+[tool.ruff.lint.isort]
+known-first-party = ["voxrag", "app", "conftest"]

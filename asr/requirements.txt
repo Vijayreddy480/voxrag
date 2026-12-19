@@ -1,0 +1,9 @@
+# torch is installed by the Dockerfile from the PyTorch index (CUDA or CPU build).
+qwen-asr==0.0.6
+silero-vad>=5.1
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+soundfile>=0.12
+scipy>=1.11
+numpy>=1.26
